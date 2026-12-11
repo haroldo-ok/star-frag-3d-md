@@ -40,4 +40,4 @@ include $(GDK)/makefile.gen
 #   68020+ build: its __divsi3 uses instructions that trap on a 68000.
 # - --build-id=none: Linux-target binutils emit .note.gnu.build-id at address 0,
 #   colliding with the 68000 vector table. Harmless with a real m68k-elf toolchain.
-LIBGCC := $(GDK)/lib/libgcc.a -Wl,--build-id=none
+LIBGCC := $(GDK)/lib/libgcc.a -Wl,--build-id=none -fno-store-merging

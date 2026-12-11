@@ -11,6 +11,22 @@ static const u8 skill_react[3] = { 50,  22,    8 };
 static const u8 skill_cone[3]  = { 0x14, 0x30, 0x48 };
 static const u8 skill_strafe[3] = { 0, 1, 1 };
 
+/* personalities: weapon preference, items to fetch first, fighting distance */
+static const u8 style_pref[NBOTSTYLES][NWEAPONS] = {
+    { W_BFG, W_RAIL, W_ROCKET, W_SSG, W_PLASMA, W_MINIGUN, W_RIFLE, W_SHOTGUN, W_FLAME, W_GREN, W_PISTOL },
+    { W_BFG, W_ROCKET, W_RAIL, W_GREN, W_PLASMA, W_MINIGUN, W_RIFLE, W_SSG, W_SHOTGUN, W_FLAME, W_PISTOL },
+    { W_SSG, W_SHOTGUN, W_FLAME, W_MINIGUN, W_PLASMA, W_ROCKET, W_BFG, W_RIFLE, W_GREN, W_RAIL, W_PISTOL },
+    { W_RAIL, W_RIFLE, W_PLASMA, W_ROCKET, W_MINIGUN, W_BFG, W_SSG, W_SHOTGUN, W_GREN, W_FLAME, W_PISTOL },
+};
+static const u8 style_seek[NBOTSTYLES][3] = {
+    { 0xFF, 0xFF, 0xFF },
+    { OT_W_BFG, OT_W_ROCKET, OT_W_RAIL },        /* camper: grab the big gun, then guard its spot */
+    { OT_W_SSG, OT_W_SHOTGUN, OT_W_FLAME },      /* rusher: close-range guns */
+    { OT_W_RAIL, OT_W_RIFLE, OT_W_PLASMA },      /* sniper: long-range guns */
+};
+static u16 camp_cell = 0xFFFF;
+static u8 look_t;
+
 static u8 dist[1024];
 static u16 bfs_q[1024];
 static u16 bfs_target = 0xFFFF;
@@ -20,6 +36,36 @@ void bot_reset(void)
 {
     bfs_target = 0xFFFF;
     seen = 0; turn_t = 0; stuck_t = 0;
+    camp_cell = 0xFFFF;
+}
+
+static u16 cell_of(u16 x, u16 y);
+
+/* nearest wanted item still lying around (weapon not owned yet); for a camper
+   the spot of its big gun once it has it */
+static u16 goal_cell(Player *P)
+{
+    u8 k, j;
+    u16 best = 0xFFFF, bd = 0xFFFF;
+    const u8 *want = style_seek[bot_style];
+    if (want[0] == 0xFF || rules == R_INSTAGIB || rules == R_PISTOLS) return 0xFFFF;
+    for (k = 0; k < MAXOBJ; k++) {
+        Obj *o = &objs[k];
+        for (j = 0; j < 3; j++)
+            if (o->type == want[j]) {
+                u8 w = o->type - OT_W_SHOTGUN + W_SHOTGUN;
+                u16 d;
+                if (P->owned & (1 << w)) {
+                    if (bot_style == B_CAMPER && camp_cell == 0xFFFF) camp_cell = cell_of(o->x, o->y);
+                    continue;
+                }
+                if (o->state) continue;
+                d = approx_dist((s16)(o->x - P->x), (s16)(o->y - P->y));
+                if (d < bd) { bd = d; best = cell_of(o->x, o->y); }
+            }
+    }
+    if (best == 0xFFFF && bot_style == B_CAMPER) return camp_cell;
+    return best;
 }
 
 static void bfs(u16 t)
@@ -77,7 +123,7 @@ u8 bot_keys(u8 p)
     if (++think >= 4) {
         think = 0;
         vis = !O->dead && los(P->x, P->y, O->x, O->y);
-        select_best_weapon(p);
+        select_weapon_pref(p, style_pref[bot_style]);
     }
     d = approx_dist((s16)(O->x - P->x), (s16)(O->y - P->y));
     if (vis) {
@@ -85,9 +131,22 @@ u8 bot_keys(u8 p)
         if (!seen) { seen = 1; seen_at = vbl_count; }
         if (seen == 1 && (u16)(vbl_count - seen_at) > skill_react[bot_skill]) seen = 2;
         if (ahead && seen == 2) keys |= K_FIRE;
-        if (d > 0x380) keys |= K_UP;
-        else if (d < 0x180 && P->weapon != W_FLAME && P->weapon != W_SSG && P->weapon != W_SHOTGUN) keys |= K_DOWN;
-        else if (P->weapon == W_FLAME || P->weapon == W_SSG) keys |= K_UP;
+        switch (bot_style) {
+        case B_RUSHER:                    /* always closes in */
+            if (d > 0x100) keys |= K_UP;
+            break;
+        case B_SNIPER:                    /* keeps its distance */
+            if (d < 0x500) keys |= K_DOWN;
+            else if (d > 0x900) keys |= K_UP;
+            break;
+        case B_CAMPER:                    /* holds its ground */
+            if (d < 0x200) keys |= K_DOWN;
+            break;
+        default:
+            if (d > 0x380) keys |= K_UP;
+            else if (d < 0x180 && P->weapon != W_FLAME && P->weapon != W_SSG && P->weapon != W_SHOTGUN) keys |= K_DOWN;
+            else if (P->weapon == W_FLAME || P->weapon == W_SSG) keys |= K_UP;
+        }
         if (++strafe_t > 90) strafe_t = 0;
         if (skill_strafe[bot_skill] && ahead && strafe_t > 50)
             keys = (keys & ~(K_LEFT | K_RIGHT)) | K_STRAFE | (strafe_t > 70 ? K_LEFT : K_RIGHT);
@@ -96,7 +155,19 @@ u8 bot_keys(u8 p)
         seen = 0;
         t = cell_of(O->x, O->y);
         if (O->dead && bfs_target != 0xFFFF) t = bfs_target;
-        if (bfs_target == 0xFFFF || (t != bfs_target && bfs_age > 20)) bfs(t);
+        {
+            u16 g = goal_cell(P);
+            if (g != 0xFFFF) {
+                t = g;
+                /* a camper at its spot looks around instead of walking */
+                if (bot_style == B_CAMPER && g == camp_cell && cell_of(P->x, P->y) == g) {
+                    if (++look_t > 40) look_t = 0;
+                    last_x = P->x; last_y = P->y;
+                    return look_t < 20 ? K_RIGHT : 0;
+                }
+            }
+        }
+        if (bfs_target == 0xFFFF || (t != bfs_target && (bfs_age > 20 || !dist[cell_of(P->x, P->y)]))) bfs(t);
         next_step(P, &gx, &gy);
         keys = steer(P, gx, gy, &ahead);
         if (ahead || !(keys & (K_LEFT | K_RIGHT))) keys |= K_UP;

@@ -92,6 +92,17 @@ static int button_id(const char *name, unsigned *port)
     if (!strcmp(name, "a"))     return RETRO_DEVICE_ID_JOYPAD_Y;   /* Genesis A */
     if (!strcmp(name, "b"))     return RETRO_DEVICE_ID_JOYPAD_B;   /* Genesis B */
     if (!strcmp(name, "c"))     return RETRO_DEVICE_ID_JOYPAD_A;   /* Genesis C */
+    /* 6-button pad (HARNESS_DEV=pad6) */
+    if (!strcmp(name, "x"))     return RETRO_DEVICE_ID_JOYPAD_L;
+    if (!strcmp(name, "y"))     return RETRO_DEVICE_ID_JOYPAD_X;
+    if (!strcmp(name, "z"))     return RETRO_DEVICE_ID_JOYPAD_R;
+    /* Sega Mouse (HARNESS_DEV=mouse1 / mouse2): buttons and 6-count-per-frame motion */
+    if (!strcmp(name, "mleft"))  return 1000 + RETRO_DEVICE_ID_MOUSE_LEFT;
+    if (!strcmp(name, "mright")) return 1000 + RETRO_DEVICE_ID_MOUSE_RIGHT;
+    if (!strcmp(name, "mxl"))    return 1100;
+    if (!strcmp(name, "mxr"))    return 1101;
+    if (!strcmp(name, "myu"))    return 1102;
+    if (!strcmp(name, "myd"))    return 1103;
     fprintf(stderr, "unknown button '%s'\n", name);
     return -1;
 }
@@ -162,6 +173,13 @@ static bool cb_env(unsigned cmd, void *data)
     case RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY:
     case RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY:
         *(const char **)data = "."; return true;
+    case RETRO_ENVIRONMENT_GET_VARIABLE: {
+        /* HARNESS_REGION=pal|ntsc-u|ntsc-j forces the console region (PAL = 50 Hz) */
+        struct retro_variable *v = (struct retro_variable *)data;
+        const char *r = getenv("HARNESS_REGION");
+        if (r && v && v->key && !strcmp(v->key, "genesis_plus_gx_region_detect")) { v->value = r; return true; }
+        return false;
+    }
     default:
         return false;   /* decline everything else */
     }
@@ -195,10 +213,25 @@ static void cb_video(const void *data, unsigned w, unsigned h, size_t pitch)
 
 static void cb_poll(void) {}
 
+static int held_id(unsigned port, unsigned id)
+{
+    for (unsigned i = 0; i < holdCount; i++)
+        if (holds[i].id == id && holds[i].port == port &&
+            currentFrame >= holds[i].first && currentFrame <= holds[i].last)
+            return 1;
+    return 0;
+}
+
 static int16_t cb_input(unsigned port, unsigned device, unsigned index, unsigned id)
 {
     (void)index;
-    if (port > 1 || device != RETRO_DEVICE_JOYPAD) return 0;
+    if (port > 1) return 0;
+    if (device == RETRO_DEVICE_MOUSE) {
+        if (id == RETRO_DEVICE_ID_MOUSE_X) return (held_id(port, 1101) - held_id(port, 1100)) * 6;
+        if (id == RETRO_DEVICE_ID_MOUSE_Y) return (held_id(port, 1103) - held_id(port, 1102)) * 6;
+        return held_id(port, 1000 + id);
+    }
+    if (device != RETRO_DEVICE_JOYPAD) return 0;
     for (unsigned i = 0; i < holdCount; i++)
         if (holds[i].id == id && holds[i].port == port &&
             currentFrame >= holds[i].first && currentFrame <= holds[i].last)
@@ -357,8 +390,25 @@ int main(int argc, char **argv)
     memset(&gi, 0, sizeof(gi));
     gi.path = romPath; gi.data = rom; gi.size = (size_t)sz; gi.meta = NULL;
     if (!r_load_game(&gi)) { fprintf(stderr, "retro_load_game failed\n"); return 2; }
-    set_ctrl(0, RETRO_DEVICE_JOYPAD);
-    set_ctrl(1, RETRO_DEVICE_JOYPAD);
+    /* HARNESS_SRAM=file: battery RAM is loaded from it (if present) and written
+       back at exit, so two runs behave like a power cycle */
+    const char *sramPath = getenv("HARNESS_SRAM");
+    if (sramPath) {
+        uint8_t *sr = (uint8_t *)mem_data(RETRO_MEMORY_SAVE_RAM);
+        size_t sz = mem_size(RETRO_MEMORY_SAVE_RAM);
+        FILE *f = fopen(sramPath, "rb");
+        if (f && sr && sz) { size_t got = fread(sr, 1, sz, f); fprintf(stderr, "loaded %zu SRAM bytes\n", got); }
+        if (f) fclose(f);
+    }
+    {
+        /* HARNESS_DEV: pad6 (both ports 6-button), mouse1 / mouse2 (Sega Mouse in
+           that port, 6-button pad in the other) */
+        const char *dev = getenv("HARNESS_DEV");
+        unsigned pad = (dev && (!strcmp(dev, "pad6") || !strncmp(dev, "mouse", 5)))
+                       ? RETRO_DEVICE_SUBCLASS(RETRO_DEVICE_JOYPAD, 1) : RETRO_DEVICE_JOYPAD;
+        set_ctrl(0, dev && !strcmp(dev, "mouse1") ? RETRO_DEVICE_MOUSE : pad);
+        set_ctrl(1, dev && !strcmp(dev, "mouse2") ? RETRO_DEVICE_MOUSE : pad);
+    }
 
     const char *wavPath = getenv("HARNESS_WAV");
     if (wavPath) {
@@ -390,6 +440,11 @@ int main(int argc, char **argv)
         printf("SRAM:");
         for (size_t i = 0; i < ssz && i < 16; i++) printf(" %02X", sram[i]);
         printf("\n");
+    }
+
+    if (sramPath && sram && ssz) {
+        FILE *f = fopen(sramPath, "wb");
+        if (f) { fwrite(sram, 1, ssz, f); fclose(f); fprintf(stderr, "wrote %zu SRAM bytes to %s\n", ssz, sramPath); }
     }
 
     free(rom);

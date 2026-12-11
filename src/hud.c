@@ -190,7 +190,6 @@ static void hud_player(u8 p)
     u8 d = P->dirty, c = p * 21;
     if (P->ouch && P->cur_face != 5) d |= D_FACE;
     if (P->dead > 45 && P->dead < 52) d |= D_MSG;
-    if (P->cur_hand != P->weapon) hand_upload(p);
     if (!d) return;
     P->dirty = 0;
     if (d & D_HEALTH) big_num(c + 5, P->health, 3, 1);

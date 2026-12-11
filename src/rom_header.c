@@ -24,13 +24,13 @@ const ROMHeader rom_header = {
     0x000,                                              /* checksum (filled)     */
     "J6              ",                                 /* I/O support (16)      */
     0x00000000,                                         /* ROM start             */
-    0x001FFFFF,                                         /* ROM end: see below    */
+    0x0029FFFF,                                         /* ROM end: see below    */
     0xE0FF0000,                                         /* RAM start             */
     0xE0FFFFFF,                                         /* RAM end               */
-    "  ",                                               /* no SRAM               */
-    0x2020,
-    0x20202020,
-    0x20202020,
+    "RA",                                               /* battery SRAM          */
+    0xF820,                                             /* odd bytes, backup     */
+    0x00200001,                                         /* SRAM start            */
+    0x00203FFF,                                         /* SRAM end (8 KB)       */
     "            ",                                     /* modem (12)            */
     "2P SPLIT-SCREEN DEATHMATCH              ",         /* notes (40)            */
     "JUE             "                                  /* region: J U E (16)    */

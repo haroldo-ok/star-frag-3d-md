@@ -11,6 +11,7 @@
 #include "game.h"
 
 u16 sat_buf[2][80 * 4];
+void hands_reset(void);
 static u16 *sat;
 static u8 nspr;
 
@@ -32,7 +33,7 @@ void sprites_init(void)
     u16 i;
     for (i = 0; i < NCE; i++) c_g[i] = 0xFF;
     for (i = 0; i < CACHE_TILES; i++) own[i] = 0xFF;
-    pl[0].cur_hand = pl[1].cur_hand = 0xFF;
+    hands_reset();
 }
 
 static s16 find_run(u8 n)
@@ -149,17 +150,23 @@ typedef struct { u8 g, lvl, flip, pal; s16 cx, bot; u16 depth; } Vis;
 static Vis vis[2][NVIS];
 static u8 nvis[2];
 
+static s16 v_ca, v_sa;
+
+/* view geometry: left edge (px), width (px), first zbuf entry, ray count */
+static s16 view_x(u8 v) { return vmode ? VIEW1P_X : (v ? VIEW1_X : 0); }
+static s16 view_w(void) { return vmode ? VIEW_W * 2 : VIEW_W; }
+
 static void consider(u8 v, s16 dx, s16 dy, u8 g, u8 z, u8 flip, u8 pal)
 {
-    Player *V = &pl[v];
     s16 depth, lat, sx;
     u8 hh, lvl, j, n;
     u16 hq;
-    project(V->a, dx, dy, &depth, &lat);
+    depth = (s16)((muls16(dx, v_ca) + muls16(dy, v_sa)) >> 14);
     if (depth < 48) return;
+    lat = (s16)((muls16(dy, v_ca) - muls16(dx, v_sa)) >> 14);
     {
         s32 q = muls16(lat, 143);
-        if ((q < 0 ? -q : q) > (s32)depth * 120) return;     /* far outside the view */
+        if ((q < 0 ? -q : q) > (s32)depth * (view_w() / 2 + 44)) return;     /* far outside the view */
         sx = (s16)(q / depth);
     }
     hh = hhtab[((u16)depth >> 2) > 2047 ? 2047 : ((u16)depth >> 2)];
@@ -174,7 +181,7 @@ static void consider(u8 v, s16 dx, s16 dy, u8 g, u8 z, u8 flip, u8 pal)
     } else nvis[v]++;
     for (j = n; j > 0 && vis[v][j - 1].depth > (u16)depth; j--) vis[v][j] = vis[v][j - 1];
     vis[v][j].g = g; vis[v][j].lvl = lvl; vis[v][j].flip = flip; vis[v][j].pal = pal;
-    vis[v][j].cx = (v ? VIEW1_X : 0) + 76 + sx;
+    vis[v][j].cx = view_x(v) + (view_w() >> 1) + sx;
     {
         s16 b = HORIZON + hh - (s16)(((u16)z * hh) >> 6);
         vis[v][j].bot = b > 250 ? 250 : b;
@@ -236,6 +243,8 @@ static void build_view(u8 v)
     u8 k;
     Obj *o;
     nvis[v] = 0;
+    v_ca = sin14[(view_a[v] + 256) & 1023];
+    v_sa = sin14[view_a[v] & 1023];
     if (!shield[v ^ 1] || (frame_no & 1)) {
         u8 flip, g = player_graphic(O, rotation(O, V->x, V->y), &flip);
         if (!(O->dead && O->gib && O->dead > 4))
@@ -247,15 +256,17 @@ static void build_view(u8 v)
         if (t == OT_NONE || o->state) continue;
         dx = o->x - V->x; dy = o->y - V->y;
         if (dx > 0x0C00 || dx < -0x0C00 || dy > 0x0C00 || dy < -0x0C00) continue;
+        if ((s16)(((dx >> 4) * (v_ca >> 6) + (dy >> 4) * (v_sa >> 6)) >> 4) < 4) continue;   /* behind */
         consider(v, dx, dy, obj_graphic(o), type_z[t], 0, 1);
     }
 }
 
 static void emit_view(u8 v)
 {
-    u8 i;
-    s16 xlo = v ? VIEW1_X - 8 : -7, xhi = v ? 319 : VIEW_W + 7;
-    s16 vx0 = v ? VIEW1_X : 0;
+    u8 i, nr = vmode ? NRAYS1 : NRAYS;
+    s16 vx0 = view_x(v);
+    s16 xlo = vx0 - 7, xhi = vx0 + view_w() + 7;
+    const u16 *zb = zbuf + v * NRAYS;
     for (i = 0; i < nvis[v]; i++) {
         Vis *s = &vis[v][i];
         u8 lvl = s->lvl, c;
@@ -274,8 +285,8 @@ static void emit_view(u8 v)
             if (x >= xlo && x <= xhi) {
                 ri = (x - vx0 + 4) >> 1;
                 if (ri < 0) ri = 0;
-                if (ri >= NRAYS) ri = NRAYS - 1;
-                if (zbuf[v][ri] >= s->depth) {
+                if (ri >= nr) ri = nr - 1;
+                if (zb[ri] >= s->depth) {
                     y = s->bot + img->top + r0 * 8;
                     {
                         u16 tt = t;
@@ -295,15 +306,13 @@ static void emit_view(u8 v)
 }
 
 /* ------------------------------------------------------------ hand weapons */
-void hand_upload(u8 p)
+/* each player has two VRAM slots (one per display buffer): the frame being
+   built uploads into its own slot, so the shown frame is never overwritten */
+static u8 hand_tag[2][2];
+
+void hands_reset(void)
 {
-    Player *P = &pl[p];
-    u8 f;
-    P->cur_hand = P->weapon;
-    for (f = 0; f < 3; f++) {
-        const WpnFrame *w = &wpn_frames[P->weapon * 3 + f];
-        vq_vram(w->tiles, (T_WPN + (p * 3 + f) * WPN_MAXTILES) * 32, w->ntiles * 32);
-    }
+    hand_tag[0][0] = hand_tag[0][1] = hand_tag[1][0] = hand_tag[1][1] = 0xFF;
 }
 
 static void emit_hand(u8 p)
@@ -311,27 +320,33 @@ static void emit_hand(u8 p)
     Player *P = &pl[p];
     const WpnFrame *w;
     const s16 *pc;
-    u8 k, f = P->wframe;
-    s16 ox = (p ? VIEW1_X : 0), oy = P->bob * 2;
-    if (P->dead || P->cur_hand != P->weapon) return;
+    u8 k, f = P->wframe, b = cur_buf, want;
+    u16 slot_tiles = vmode ? WPN1_TILES : WPN_TILES;
+    u16 base = T_WPN + (p * 2 + b) * slot_tiles;
+    s16 ox = view_x(p), oy = P->bob * 2;
+    if (P->dead) return;
+    want = P->weapon * 3 + f;
+    w = vmode ? &wpn1_frames[want] : &wpn_frames[want];
+    if (hand_tag[p][b] != want) {
+        hand_tag[p][b] = want;
+        vq_vram(w->tiles, base * 32, w->ntiles * 32);
+    }
     if (f) { oy += 2; ox += (frame_no & 1); }
-    w = &wpn_frames[P->weapon * 3 + f];
     pc = w->pieces;
     for (k = 0; k < w->npieces; k++, pc += 5)
-        add_spr(ox + pc[0], oy + pc[1], pc[2], pc[3],
-                TILE_ATTR_FULL(1, 0, 0, 0, T_WPN + (p * 3 + f) * WPN_MAXTILES + pc[4]));
+        add_spr(ox + pc[0], oy + pc[1], pc[2], pc[3], TILE_ATTR_FULL(1, 0, 0, 0, base + pc[4]));
 }
 
 static void emit_arrows(u8 p)
 {
-    s16 x0 = p ? VIEW1_X : 0;
+    s16 x0 = view_x(p), w = view_w();
     if (!hit_t[p] || pl[p].dead) return;
     if ((hit_t[p] & 4) == 0) return;      /* blink */
     switch (hit_dir[p]) {
     case HIT_LEFT:  add_spr(x0 + 2, 56, 2, 2, TILE_ATTR_FULL(1, 0, 0, 0, T_ARROW)); break;
-    case HIT_RIGHT: add_spr(x0 + VIEW_W - 18, 56, 2, 2, TILE_ATTR_FULL(1, 0, 0, 0, T_ARROW + 4)); break;
-    case HIT_FRONT: add_spr(x0 + 68, 2, 2, 2, TILE_ATTR_FULL(1, 0, 0, 0, T_ARROW + 8)); break;
-    case HIT_BACK:  add_spr(x0 + 68, 110, 2, 2, TILE_ATTR_FULL(1, 0, 0, 0, T_ARROW + 12)); break;
+    case HIT_RIGHT: add_spr(x0 + w - 18, 56, 2, 2, TILE_ATTR_FULL(1, 0, 0, 0, T_ARROW + 4)); break;
+    case HIT_FRONT: add_spr(x0 + (w >> 1) - 8, 2, 2, 2, TILE_ATTR_FULL(1, 0, 0, 0, T_ARROW + 8)); break;
+    case HIT_BACK:  add_spr(x0 + (w >> 1) - 8, 110, 2, 2, TILE_ATTR_FULL(1, 0, 0, 0, T_ARROW + 12)); break;
     }
 }
 
@@ -348,15 +363,24 @@ void build_sprites(void)
     sat = sat_buf[cur_buf];
     nspr = 0;
     budget = 110;
-    build_view(0);
-    build_view(1);
-    emit_arrows(0);
-    emit_arrows(1);
-    emit_hand(0);
-    emit_hand(1);
-    first = frame_no & 1;          /* the views take turns going first */
-    emit_view(first);
-    emit_view(first ^ 1);
+    if (vmode) {
+        u32 t0 = prof_now();
+        build_view(0);
+        prof[6] += prof_now() - t0;
+        emit_arrows(0);
+        emit_hand(0);
+        emit_view(0);
+    } else {
+        build_view(0);
+        build_view(1);
+        emit_arrows(0);
+        emit_arrows(1);
+        emit_hand(0);
+        emit_hand(1);
+        first = frame_no & 1;          /* the views take turns going first */
+        emit_view(first);
+        emit_view(first ^ 1);
+    }
     finish_sat();
 }
 

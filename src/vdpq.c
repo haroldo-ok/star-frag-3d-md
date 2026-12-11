@@ -6,7 +6,7 @@
 #include "game.h"
 
 #define NJOBS 96
-#define BUDGET 6800
+#define BUDGET 4800
 enum { J_VRAM, J_CRAM, J_FLIP };
 
 typedef struct {
@@ -22,7 +22,11 @@ volatile u16 vbl_count;
 volatile u16 flips_done;
 volatile u8 pad_held[2], pad_press[2];
 volatile u8 vq_halt;
+volatile u8 pad_grp[2];
+volatile s16 mouse_dx, mouse_dy;
+u8 mouse_port;
 static u16 joy_prev[2];
+static s16 mouse_px, mouse_py;
 
 static u8 map_pad(u16 j)
 {
@@ -33,7 +37,7 @@ static u8 map_pad(u16 j)
     if (j & BUTTON_RIGHT) k |= K_RIGHT;
     if (j & BUTTON_B) k |= K_FIRE;
     if (j & BUTTON_A) k |= K_STRAFE;
-    if (j & (BUTTON_C | BUTTON_X | BUTTON_Y | BUTTON_Z)) k |= K_NEXT;
+    if (j & BUTTON_C) k |= K_NEXT;
     if (j & BUTTON_START) k |= K_START;
     return k;
 }
@@ -66,8 +70,32 @@ static void vint(void)
     JOY_update();
     for (p = 0; p < 2; p++) {
         u16 v = JOY_readJoypad(p ? JOY_2 : JOY_1);
-        u8 k = map_pad(v);
+        u8 k;
+        if (mouse_port == p + 1) {
+            /* Sega Mouse: left = fire, right = next weapon, middle = strafe;
+               it always steers player 1 (a pad in the other port can move) */
+            s16 mx = JOY_readJoypadX(p ? JOY_2 : JOY_1), my = JOY_readJoypadY(p ? JOY_2 : JOY_1);
+            mouse_dx += mx - mouse_px; mouse_dy += my - mouse_py;
+            mouse_px = mx; mouse_py = my;
+            k = 0;
+            if (v & BUTTON_LMB) k |= K_FIRE;
+            if (v & BUTTON_RMB) k |= K_NEXT;
+            if (v & BUTTON_MMB) k |= K_STRAFE;
+            if (v & BUTTON_START) k |= K_START;
+            pad_press[0] |= k & ~pad_held[0];
+            pad_held[0] = k | (p ? pad_held[0] & ~(K_FIRE | K_NEXT | K_STRAFE | K_START) : 0);
+            joy_prev[p] = v;
+            continue;
+        }
+        k = map_pad(v);
+        if (mouse_port == 2 - p && p == 0) k |= pad_held[0] & (K_FIRE | K_NEXT | K_STRAFE);
         pad_press[p] |= k & ~map_pad(joy_prev[p]);
+        {
+            u16 nw = v & ~joy_prev[p];
+            if (nw & BUTTON_X) pad_grp[p] |= 1;
+            if (nw & BUTTON_Y) pad_grp[p] |= 2;
+            if (nw & BUTTON_Z) pad_grp[p] |= 4;
+        }
         pad_held[p] = k;
         joy_prev[p] = v;
     }
@@ -98,6 +126,16 @@ void vq_sync(void) { u16 v = vbl_count; while (v == vbl_count) ; }
 void vq_init(void)
 {
     jhead = jtail = 0;
+    {
+        u8 port;
+        mouse_port = 0;
+        for (port = 0; port < 2; port++)
+            if (JOY_getPortType(port ? PORT_2 : PORT_1) == PORT_TYPE_MOUSE) {
+                JOY_setSupport(port ? PORT_2 : PORT_1, JOY_SUPPORT_MOUSE);
+                mouse_port = port + 1;
+                break;
+            }
+    }
     SYS_setVIntCallback(vint);
     VDP_setScreenWidth320();
     VDP_setPlaneSize(64, 32, FALSE);

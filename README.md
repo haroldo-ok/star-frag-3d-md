@@ -4,10 +4,13 @@ A port of [Star Frag 3D](https://github.com/haroldo-ok/star-frag-3d-sms) (Sega M
 Sega Mega Drive / Genesis, written in C with SGDK 2.12. It's a two-player split-screen deathmatch: you
 can play against a friend, or play alone against the CPU.
 
-`out/rom.bin` is a 2 MB ROM with no mapper and no SRAM. It has only been tested in Genesis Plus GX
-(the libretro core, run headless). It has not been tested on real hardware or in other emulators.
+`out/rom.bin` is a 2.6 MB ROM with no mapper and 8 KB of battery-backed save RAM. It has
+been tested only in Genesis Plus GX (the libretro core, run headless), at both 60 Hz NTSC and
+50 Hz PAL. It has not been tested on real hardware.
 
-## Controls (3- or 6-button pad; player 1 on port 1, player 2 on port 2)
+## Controls
+
+The game takes a 3- or 6-button pad in each port. A Sega Mouse in port 1 also works.
 
 | button | action |
 |---|---|
@@ -15,11 +18,35 @@ can play against a friend, or play alone against the CPU.
 | Left / Right | turn |
 | A + Left / Right | strafe |
 | B | fire (hold for auto-fire); after being fragged, respawn |
-| C (or X / Y / Z) | next weapon |
+| C | next weapon |
+| X / Y / Z (6-button pad) | cycle close-range (pistol, shotguns, flamer) / automatic (rifle, minigun, plasma) / heavy (grenades, rockets, railgun, BFG) |
 | Start | pause |
 
-**Match setup:** Up/Down picks a line, Left/Right changes it, and Start begins the match. Touching
-Left/Right on pad 2 makes player 2 a human and changes player 2's skin.
+On the Sega Mouse in port 1, side-to-side motion turns and forward/back motion walks. The left
+button fires, the right button switches weapon, and the middle button is Start. A mouse in port
+2 is detected, but in Genesis Plus GX it reports no motion, so port 1 is the supported setup.
+
+## Modes
+
+- **Versus:** you against the CPU, or against a friend on pad 2 (touch Left/Right on pad 2 in
+  the menu to join).
+  - Against the CPU the screen shows one full-width 304-pixel view; two humans get split screen.
+  - **Rules:** Deathmatch (frag limit), Last Man Standing (limited lives), Instagib (railguns
+    only, one hit kills) and Pistols only. Weapon Stay can be turned on with any of them.
+  - **CPU skill:** easy, normal or hard.
+  - **CPU style:**
+    - *Balanced*
+    - *Camper:* grabs the biggest gun, then guards its spot.
+    - *Rusher:* shotguns and flamer, always charging.
+    - *Sniper:* railgun and rifle, keeps its distance.
+- **Campaign:** a ladder through the 10 arenas. Each stage has a different opponent skin and
+  style, and the opponents get harder as you go.
+  - Beating stage *n* unlocks arena *n+1* for Versus. Arenas 1–4 are always open.
+- **Detail:** High uses 2-pixel columns. Low uses 4-pixel columns, like the Master System
+  version, and runs about 40% faster.
+
+Settings, campaign progress and player 1's lifetime record (wins, matches, frags) are saved
+to battery RAM.
 
 ## What changed from the Master System version
 
@@ -69,15 +96,30 @@ Left/Right on pad 2 makes player 2 a human and changes player 2's skin.
   - A strip is hidden when the wall at its centre ray is nearer.
   - Tiles come from a VRAM cache shared by both views.
   - The HUD and divider sit on high-priority plane B, so sprites never leak into the other view.
-- **Game time is independent of frame rate,** as on the Master System.
+- **Game time is independent of frame rate,** as on the Master System. On 50 Hz consoles the
+  game runs 6 ticks per 5 VBlanks, so play speed matches 60 Hz.
+- **Saves above 2 MB.** The ROM is larger than 2 MB, so save RAM shares the $200000 window with
+  the ROM. It is switched in with the standard Sega mapper bit ($A130F1) only while saving, with
+  the Z80 held so the sound driver can't read the hidden bank.
 
-Measured frame rate in the headless emulator (NTSC):
+Measured frame rate in the headless emulator (NTSC), from `tests/fps.sh`:
 
-| situation | frames per second |
-|---|---|
-| player 1 standing still, CPU moving | 19 |
-| player 1 turning | 11 |
-| everything moving and firing | 10 |
+| situation | high detail | low detail |
+|---|---|---|
+| standing still (nothing on screen changes) | 52–60 | 52–60 |
+| 1 player turning | 15 | 21 |
+| 1 player walking, turning and firing | 13 | 18 |
+| 2 players both walking and turning | 12 | 18 |
+
+Rendering speed-ups in this version:
+- The ray-stepping loop is hand-written 68000 assembly.
+- A span of rays is interpolated when its two ends hit one straight, unbroken wall. Wall height
+  is exactly linear across a flat wall on screen, so this costs no accuracy there.
+- Ray data is kept in per-view structs.
+- Sprites behind the camera are rejected cheaply.
+- The VBlank DMA budget is smaller, so uploads don't spill into the visible frame.
+
+`tests/bench.sh` builds a fixed camera path and reports render cost per frame (1122 → 944 scanlines high, 628 low).
 
 ## Building
 
@@ -87,8 +129,28 @@ generated data is already in `src/gen/` and `res/`. To regenerate it from the so
     BDPK3=/path/to/extracted/brutalv21.pk3 SKINWAD=/path/to/150skins.wad python3 -I tools/gen.py
     make
 
-Tests (Genesis Plus GX libretro, headless): `bash tests/run_headless_emulator_test.sh` (boot,
-playthrough and frame checks), `bash tests/fps.sh` (frame rate).
+SGDK's `libmd.a` must be built with `-fno-store-merging`:
+
+    make -f makelib.gen EXTRA_FLAGS=-fno-store-merging release
+
+Without it, `VDP_init` can crash with an odd-address write, depending on where its byte array
+lands in RAM.
+
+Tests (Genesis Plus GX libretro, headless):
+- `bash tests/run_headless_emulator_test.sh`: boot, playthrough and frame checks.
+- `bash tests/fps.sh`: frame rate in every mode.
+- `bash tests/bench.sh`: deterministic render cost.
+- `bash tests/profile.sh`: per-stage profile.
+
+The harness also supports:
+- `HARNESS_DEV=pad6|mouse1|mouse2` for 6-button pads and the mouse.
+- `HARNESS_SRAM=file` to keep save RAM across runs, like a power cycle.
+- `HARNESS_REGION=pal` to force the region. This currently mutes the core's audio, so for PAL
+  sound tests build with the region string `"E"` instead.
+
+Test-only builds:
+- `make EXTRA_FLAGS=-DTESTWIN`: player 1 wins every match at once.
+- `make EXTRA_FLAGS=-DTESTARMS`: everyone spawns with every weapon.
 
 ## Credits
 

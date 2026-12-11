@@ -69,7 +69,8 @@ WEAPONS = [  # name, ready, fire1, fire2, hud name
     ('RAILGUN', 'RAILA0', 'RAIFA0', 'RAIFB0'),
     ('BFG 9000', 'BFGNA0', 'BFGAA0', 'BFGAB0'),
 ]
-WPN_MAXTILES = 56
+WPN_TILES = 84         # split screen: per frame (2 VRAM slots per player)
+WPN1_TILES = 168       # full-screen single player view
 VIEW_W, VIEW_H = 152, 128
 
 # ---------------------------------------------------------------- image helpers
@@ -286,8 +287,10 @@ def gen_items(out, gpal):
         out.add(n, levels_for(im, lo, to, units, gpal, dither=8))
 
 # ---------------------------------------------------------------- first-person weapons
-def gen_weapons(gpal):
+def gen_weapons(gpal, view_w=VIEW_W, maxtiles=WPN_TILES, name='wpn_frames', base0=0.8):
     """each weapon: 3 frames of hardware-sprite pieces (x, y, w, h tiles, tile offset)"""
+    global VIEW_W
+    VIEW_W = view_w
     src = ''
     frames_c = []
     preview = Image.new('RGB', (VIEW_W * 3, VIEW_H * len(WEAPONS)), (50, 50, 80))
@@ -297,25 +300,25 @@ def gen_weapons(gpal):
             r = bdlib.load_sprite(fr)
             assert r, fr
             imgs.append(r)
-        base = 0.6
+        base = base0
         while True:
             built = [build_wframe(im, lo, to, base, gpal) for im, lo, to in imgs]
-            if max(len(f[1]) // 8 for f in built) <= WPN_MAXTILES:
+            if max(len(f[1]) // 8 for f in built) <= maxtiles:
                 break
             base *= 0.95
         for fi, (pieces, words, grid, x0, y0, tw, th) in enumerate(built):
             nt = len(words) // 8
-            nm = 'wp_%d_%d' % (wi, fi)
+            nm = '%s_%d_%d' % (name, wi, fi)
             src += c_u32(nm + '_t', words, static=True)
             src += c_arr(nm + '_p', pieces, 's16', static=True)
             frames_c.append('{%s_t,%s_p,%d,%d}' % (nm, nm, len(pieces) // 5, nt))
             for y in range(th * 8):
                 for x in range(tw * 8):
-                    if grid[y][x] and y0 + y < VIEW_H:
+                    if grid[y][x] and y0 + y < VIEW_H and 0 <= x0 + x < VIEW_W:
                         preview.putpixel((fi * VIEW_W + x0 + x, wi * VIEW_H + y0 + y), gpal.rgb(grid[y][x]))
-    preview.save(os.path.join(SHOTS, 'weapons_preview.png'))
-    src += 'const WpnFrame wpn_frames[%d] = {%s};\n' % (len(frames_c), ','.join(frames_c))
-    src += 'const char * const weapon_names[%d] = { %s };\n' % (len(WEAPONS), ', '.join(c_str(w[0]) for w in WEAPONS))
+    preview.save(os.path.join(SHOTS, name + '_preview.png'))
+    src += 'const WpnFrame %s[%d] = {%s};\n' % (name, len(frames_c), ','.join(frames_c))
+    VIEW_W = 152
     return src
 
 def build_wframe(im, lo, to, base, gpal):
@@ -368,6 +371,8 @@ def gen_all():
     nitems = len(out.names)
     skin_src = gen_skins(out, wd)
     wsrc = gen_weapons(gpal)
+    wsrc += gen_weapons(gpal, 304, WPN1_TILES, 'wpn1_frames', 1.0)
+    wsrc += 'const char * const weapon_names[%d] = { %s };\n' % (len(WEAPONS), ', '.join(c_str(w[0]) for w in WEAPONS))
     src = out.emit()
     src += skin_src
     src += wsrc

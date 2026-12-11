@@ -24,8 +24,8 @@
 #define T_ARROW    800     /* 4 x (2x2) */
 #define T_RADAR    816     /* 2 x 16 */
 #define T_FACE     848     /* 2 x 12 */
-#define T_WPN      872     /* 2 players x 3 frames x WPN_MAXTILES */
-#define T_CACHE    (T_WPN + 6 * WPN_MAXTILES)
+#define T_WPN      872     /* weapon slots: 2 players x 2 x WPN_TILES, or 1 player x 2 x WPN1_TILES */
+#define T_CACHE    (T_WPN + 4 * WPN_TILES)
 #define T_CACHE_END 1536
 #define CACHE_TILES (T_CACHE_END - T_CACHE)
 
@@ -34,7 +34,9 @@
 #define VIEW_W      152
 #define VIEW_H      128
 #define HORIZON     64
-#define NRAYS       76     /* per view, 2 px each */
+#define NRAYS       76     /* per split-screen view, 2 px each */
+#define NRAYS1      152    /* the single-player view (304 px) */
+#define VIEW1P_X    8      /* px: left edge of the single-player view */
 #define VIEW1_X     168    /* px: second view starts at tile column 21 */
 #define HUD_ROW     16     /* first HUD tile row */
 #define HUD_ROWS    12
@@ -48,6 +50,7 @@
 #define K_STRAFE 32
 #define K_NEXT  64
 #define K_START 128
+/* 6-button X / Y / Z: weapon groups (kept in pad_grp[], not in the 8-bit key mask) */
 
 /* ---------------------------------------------------------------- objects */
 enum { OT_MEDKIT, OT_ARMOR, OT_AMMO, OT_W_SHOTGUN, OT_W_SSG, OT_W_RIFLE, OT_W_MINIGUN, OT_W_GREN,
@@ -106,14 +109,14 @@ enum { HIT_LEFT = 1, HIT_RIGHT, HIT_FRONT, HIT_BACK };
 /* ---------------------------------------------------------------- generated */
 extern const s16 sin14[1024], sin8[1024];
 extern const u16 ddtab[1024];
-extern const s8 rayoff[NRAYS];
-extern const u16 raycos[NRAYS];
+extern const s16 rayoff[NRAYS], rayoff1[NRAYS1];
+extern const u16 raycos[NRAYS], raycos1[NRAYS1];
 extern const u8 hhtab[2048];
 extern const GfxImg * const gfx_tab[];
 extern const u32 * const face_data[];
 extern const u16 skin_pals[];
 extern const char * const skin_names[];
-extern const WpnFrame wpn_frames[];
+extern const WpnFrame wpn_frames[], wpn1_frames[];
 extern const char * const weapon_names[];
 extern const u16 gen_pal[16];
 extern const u16 size_q[];
@@ -136,13 +139,20 @@ void vq_sync(void);                 /* wait for the next VBlank */
 extern volatile u16 vbl_count;
 extern volatile u16 flips_done;
 extern volatile u8 pad_held[2], pad_press[2];
+extern volatile u8 pad_grp[2];      /* pressed X=1, Y=2, Z=4 since last read */
+extern volatile s16 mouse_dx, mouse_dy;
+extern u8 mouse_port;              /* 0 none, 1 or 2: port with a Sega Mouse */
 extern volatile u8 vq_halt;
 void vdp_setup_game(void);
 void vdp_setup_text(void);
 
 /* ---------------------------------------------------------------- render.c */
-extern u16 zbuf[2][NRAYS];
+extern u16 zbuf[NRAYS1];          /* split: view v uses zbuf[v * NRAYS ..]; single: all 152 */
 extern u8 cur_buf;
+extern u8 vmode;
+extern u16 view_a[2];
+extern u8 lowdet;                  /* 1: 4-px columns (faster) */                   /* 0 split screen, 1 one full-width view (player 1 vs CPU) */
+u16 wall_dist(u16 x, u16 y, u16 a);
 void render_init(u8 level);
 void render_invalidate(void);
 u8 render_views(void);              /* draws both views into RAM buffer cur_buf, queues uploads */
@@ -154,7 +164,6 @@ void build_sprites(void);           /* fills the SAT buffer for cur_buf */
 extern u16 sat_buf[2][80 * 4];
 void project(u16 a, s16 dx, s16 dy, s16 *depth, s16 *lat);
 void menu_sprites(u8 n, const u8 *g, const s16 *x, const s16 *y, const u8 *flip, const u8 *pal);
-void hand_upload(u8 p);
 u8 player_graphic(Player *o, u8 rot, u8 *flip);
 
 /* ---------------------------------------------------------------- game.c */
@@ -162,6 +171,14 @@ extern u8 map[1024];
 extern Obj objs[MAXOBJ];
 extern Player pl[2];
 extern u8 level, frag_limit, game_result, time_limit, sudden_death, bot_skill;
+/* match rules */
+enum { R_NORMAL, R_LMS, R_INSTAGIB, R_PISTOLS, NRULES };
+enum { B_BALANCED, B_CAMPER, B_RUSHER, B_SNIPER, NBOTSTYLES };
+extern u8 rules, weapon_stay, bot_style;
+extern s8 lives[2];
+extern u8 shake[2];               /* camera shake ticks per player */
+extern u8 flash_t, flash_kind;    /* single-player palette flash */
+enum { FLASH_NONE, FLASH_HIT, FLASH_PICK };
 extern u8 shield[2], hit_t[2], hit_dir[2];
 extern u16 time_left;
 void level_load(u8 lvl);
@@ -171,7 +188,22 @@ u8 rand8(void);
 u8 los(u16 x0, u16 y0, u16 x1, u16 y1);
 u16 approx_dist(s16 dx, s16 dy);
 void select_best_weapon(u8 p);
+void select_weapon_pref(u8 p, const u8 *pref);
 u8 weapon_ammo_ok(Player *P, u8 w);
+
+/* ---------------------------------------------------------------- save.c */
+typedef struct {
+    u8 magic[2];
+    u8 skin[2], cpu, skill, style, arena, lim_idx, time_idx, rules, stay, detail, mode;
+    u8 campaign;                   /* campaign stages beaten (0..10) */
+    u8 pad;
+    u16 played, won, frags, deaths;
+    u8 sum;
+} SaveData;
+extern SaveData save;
+void save_load(void);
+void save_write(void);
+u8 arena_unlocked(u8 a);
 
 /* ---------------------------------------------------------------- bot.c */
 u8 bot_keys(u8 p);
@@ -192,6 +224,15 @@ void music_play(u8 song);
 void music_stop(void);
 
 /* ---------------------------------------------------------------- main.c */
+extern u32 prof[8];
+static inline u32 prof_now(void)
+{
+    extern volatile u16 vbl_count;
+    u16 v = vbl_count;
+    u8 l = *(volatile u8 *)0xC00008;
+    if (v != vbl_count) { v = vbl_count; l = *(volatile u8 *)0xC00008; }
+    return (u32)v * 262 + (l < 224 ? l + 38 : l - 224);
+}
 extern u8 game_state;
 extern u16 frame_no;
 #endif

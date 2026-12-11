@@ -81,7 +81,88 @@ extern const u8 tex_9_2_0[];
 extern const u8 tex_9_2_1[];
 extern const u8 tex_9_3_0[];
 extern const u8 tex_9_3_1[];
+extern const u16 ptex_0_0_0[];
+extern const u16 ptex_0_0_1[];
+extern const u16 ptex_0_1_0[];
+extern const u16 ptex_0_1_1[];
+extern const u16 ptex_0_2_0[];
+extern const u16 ptex_0_2_1[];
+extern const u16 ptex_0_3_0[];
+extern const u16 ptex_0_3_1[];
+extern const u16 ptex_0_4_0[];
+extern const u16 ptex_0_4_1[];
+extern const u16 ptex_1_0_0[];
+extern const u16 ptex_1_0_1[];
+extern const u16 ptex_1_1_0[];
+extern const u16 ptex_1_1_1[];
+extern const u16 ptex_1_2_0[];
+extern const u16 ptex_1_2_1[];
+extern const u16 ptex_1_3_0[];
+extern const u16 ptex_1_3_1[];
+extern const u16 ptex_1_4_0[];
+extern const u16 ptex_1_4_1[];
+extern const u16 ptex_2_0_0[];
+extern const u16 ptex_2_0_1[];
+extern const u16 ptex_2_1_0[];
+extern const u16 ptex_2_1_1[];
+extern const u16 ptex_2_2_0[];
+extern const u16 ptex_2_2_1[];
+extern const u16 ptex_3_0_0[];
+extern const u16 ptex_3_0_1[];
+extern const u16 ptex_3_1_0[];
+extern const u16 ptex_3_1_1[];
+extern const u16 ptex_3_2_0[];
+extern const u16 ptex_3_2_1[];
+extern const u16 ptex_4_0_0[];
+extern const u16 ptex_4_0_1[];
+extern const u16 ptex_4_1_0[];
+extern const u16 ptex_4_1_1[];
+extern const u16 ptex_4_2_0[];
+extern const u16 ptex_4_2_1[];
+extern const u16 ptex_4_3_0[];
+extern const u16 ptex_4_3_1[];
+extern const u16 ptex_5_0_0[];
+extern const u16 ptex_5_0_1[];
+extern const u16 ptex_5_1_0[];
+extern const u16 ptex_5_1_1[];
+extern const u16 ptex_5_2_0[];
+extern const u16 ptex_5_2_1[];
+extern const u16 ptex_5_3_0[];
+extern const u16 ptex_5_3_1[];
+extern const u16 ptex_6_0_0[];
+extern const u16 ptex_6_0_1[];
+extern const u16 ptex_6_1_0[];
+extern const u16 ptex_6_1_1[];
+extern const u16 ptex_6_2_0[];
+extern const u16 ptex_6_2_1[];
+extern const u16 ptex_6_3_0[];
+extern const u16 ptex_6_3_1[];
+extern const u16 ptex_7_0_0[];
+extern const u16 ptex_7_0_1[];
+extern const u16 ptex_7_1_0[];
+extern const u16 ptex_7_1_1[];
+extern const u16 ptex_7_2_0[];
+extern const u16 ptex_7_2_1[];
+extern const u16 ptex_7_3_0[];
+extern const u16 ptex_7_3_1[];
+extern const u16 ptex_8_0_0[];
+extern const u16 ptex_8_0_1[];
+extern const u16 ptex_8_1_0[];
+extern const u16 ptex_8_1_1[];
+extern const u16 ptex_8_2_0[];
+extern const u16 ptex_8_2_1[];
+extern const u16 ptex_8_3_0[];
+extern const u16 ptex_8_3_1[];
+extern const u16 ptex_9_0_0[];
+extern const u16 ptex_9_0_1[];
+extern const u16 ptex_9_1_0[];
+extern const u16 ptex_9_1_1[];
+extern const u16 ptex_9_2_0[];
+extern const u16 ptex_9_2_1[];
+extern const u16 ptex_9_3_0[];
+extern const u16 ptex_9_3_1[];
 static const u8 * const texp_0[16] = { 0, 0, tex_0_0_0, tex_0_0_1, tex_0_1_0, tex_0_1_1, tex_0_2_0, tex_0_2_1, tex_0_3_0, tex_0_3_1, tex_0_4_0, tex_0_4_1, 0, 0, 0, 0 };
+static const u16 * const ptexp_0[16] = { 0, 0, ptex_0_0_0, ptex_0_0_1, ptex_0_1_0, ptex_0_1_1, ptex_0_2_0, ptex_0_2_1, ptex_0_3_0, ptex_0_3_1, ptex_0_4_0, ptex_0_4_1, 0, 0, 0, 0 };
 static const u8 lvl_map_0[1024] = {
   1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
   1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,
@@ -136,6 +217,7 @@ static const u8 lvl_spawn_0[12] = {
   1,1,30,1,30,11,1,14,30,18,4,20,
 };
 static const u8 * const texp_1[16] = { 0, 0, tex_1_0_0, tex_1_0_1, tex_1_1_0, tex_1_1_1, tex_1_2_0, tex_1_2_1, tex_1_3_0, tex_1_3_1, tex_1_4_0, tex_1_4_1, 0, 0, 0, 0 };
+static const u16 * const ptexp_1[16] = { 0, 0, ptex_1_0_0, ptex_1_0_1, ptex_1_1_0, ptex_1_1_1, ptex_1_2_0, ptex_1_2_1, ptex_1_3_0, ptex_1_3_1, ptex_1_4_0, ptex_1_4_1, 0, 0, 0, 0 };
 static const u8 lvl_map_1[1024] = {
   1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
   1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,
@@ -190,6 +272,7 @@ static const u8 lvl_spawn_1[12] = {
   1,1,29,1,2,15,27,16,1,18,28,18,
 };
 static const u8 * const texp_2[16] = { 0, 0, tex_2_0_0, tex_2_0_1, tex_2_1_0, tex_2_1_1, tex_2_2_0, tex_2_2_1, 0, 0, 0, 0, 0, 0, 0, 0 };
+static const u16 * const ptexp_2[16] = { 0, 0, ptex_2_0_0, ptex_2_0_1, ptex_2_1_0, ptex_2_1_1, ptex_2_2_0, ptex_2_2_1, 0, 0, 0, 0, 0, 0, 0, 0 };
 static const u8 lvl_map_2[1024] = {
   1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
   1,1,1,1,1,1,1,1,1,0,0,0,0,0,3,3,0,0,0,0,0,0,0,0,
@@ -244,6 +327,7 @@ static const u8 lvl_spawn_2[12] = {
   1,1,29,1,1,15,1,17,28,17,24,18,
 };
 static const u8 * const texp_3[16] = { 0, 0, tex_3_0_0, tex_3_0_1, tex_3_1_0, tex_3_1_1, tex_3_2_0, tex_3_2_1, 0, 0, 0, 0, 0, 0, 0, 0 };
+static const u16 * const ptexp_3[16] = { 0, 0, ptex_3_0_0, ptex_3_0_1, ptex_3_1_0, ptex_3_1_1, ptex_3_2_0, ptex_3_2_1, 0, 0, 0, 0, 0, 0, 0, 0 };
 static const u8 lvl_map_3[1024] = {
   1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
   1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,2,2,2,
@@ -298,6 +382,7 @@ static const u8 lvl_spawn_3[12] = {
   1,1,30,1,1,14,30,14,1,15,30,15,
 };
 static const u8 * const texp_4[16] = { 0, 0, tex_4_0_0, tex_4_0_1, tex_4_1_0, tex_4_1_1, tex_4_2_0, tex_4_2_1, tex_4_3_0, tex_4_3_1, 0, 0, 0, 0, 0, 0 };
+static const u16 * const ptexp_4[16] = { 0, 0, ptex_4_0_0, ptex_4_0_1, ptex_4_1_0, ptex_4_1_1, ptex_4_2_0, ptex_4_2_1, ptex_4_3_0, ptex_4_3_1, 0, 0, 0, 0, 0, 0 };
 static const u8 lvl_map_4[1024] = {
   1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
   1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,
@@ -352,6 +437,7 @@ static const u8 lvl_spawn_4[12] = {
   1,1,30,1,1,18,30,18,1,20,30,20,
 };
 static const u8 * const texp_5[16] = { 0, 0, tex_5_0_0, tex_5_0_1, tex_5_1_0, tex_5_1_1, tex_5_2_0, tex_5_2_1, tex_5_3_0, tex_5_3_1, 0, 0, 0, 0, 0, 0 };
+static const u16 * const ptexp_5[16] = { 0, 0, ptex_5_0_0, ptex_5_0_1, ptex_5_1_0, ptex_5_1_1, ptex_5_2_0, ptex_5_2_1, ptex_5_3_0, ptex_5_3_1, 0, 0, 0, 0, 0, 0 };
 static const u8 lvl_map_5[1024] = {
   1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
   1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,2,0,0,0,0,0,0,
@@ -406,6 +492,7 @@ static const u8 lvl_spawn_5[12] = {
   1,1,29,1,1,16,29,16,1,19,29,19,
 };
 static const u8 * const texp_6[16] = { 0, 0, tex_6_0_0, tex_6_0_1, tex_6_1_0, tex_6_1_1, tex_6_2_0, tex_6_2_1, tex_6_3_0, tex_6_3_1, 0, 0, 0, 0, 0, 0 };
+static const u16 * const ptexp_6[16] = { 0, 0, ptex_6_0_0, ptex_6_0_1, ptex_6_1_0, ptex_6_1_1, ptex_6_2_0, ptex_6_2_1, ptex_6_3_0, ptex_6_3_1, 0, 0, 0, 0, 0, 0 };
 static const u8 lvl_map_6[1024] = {
   1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
   1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,
@@ -460,6 +547,7 @@ static const u8 lvl_spawn_6[12] = {
   1,1,30,1,1,15,30,15,1,18,30,18,
 };
 static const u8 * const texp_7[16] = { 0, 0, tex_7_0_0, tex_7_0_1, tex_7_1_0, tex_7_1_1, tex_7_2_0, tex_7_2_1, tex_7_3_0, tex_7_3_1, 0, 0, 0, 0, 0, 0 };
+static const u16 * const ptexp_7[16] = { 0, 0, ptex_7_0_0, ptex_7_0_1, ptex_7_1_0, ptex_7_1_1, ptex_7_2_0, ptex_7_2_1, ptex_7_3_0, ptex_7_3_1, 0, 0, 0, 0, 0, 0 };
 static const u8 lvl_map_7[1024] = {
   1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
   1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
@@ -514,6 +602,7 @@ static const u8 lvl_spawn_7[12] = {
   1,1,30,1,1,16,30,16,1,18,30,18,
 };
 static const u8 * const texp_8[16] = { 0, 0, tex_8_0_0, tex_8_0_1, tex_8_1_0, tex_8_1_1, tex_8_2_0, tex_8_2_1, tex_8_3_0, tex_8_3_1, 0, 0, 0, 0, 0, 0 };
+static const u16 * const ptexp_8[16] = { 0, 0, ptex_8_0_0, ptex_8_0_1, ptex_8_1_0, ptex_8_1_1, ptex_8_2_0, ptex_8_2_1, ptex_8_3_0, ptex_8_3_1, 0, 0, 0, 0, 0, 0 };
 static const u8 lvl_map_8[1024] = {
   1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
   1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,
@@ -568,6 +657,7 @@ static const u8 lvl_spawn_8[12] = {
   1,1,30,1,1,18,30,18,1,20,30,20,
 };
 static const u8 * const texp_9[16] = { 0, 0, tex_9_0_0, tex_9_0_1, tex_9_1_0, tex_9_1_1, tex_9_2_0, tex_9_2_1, tex_9_3_0, tex_9_3_1, 0, 0, 0, 0, 0, 0 };
+static const u16 * const ptexp_9[16] = { 0, 0, ptex_9_0_0, ptex_9_0_1, ptex_9_1_0, ptex_9_1_1, ptex_9_2_0, ptex_9_2_1, ptex_9_3_0, ptex_9_3_1, 0, 0, 0, 0, 0, 0 };
 static const u8 lvl_map_9[1024] = {
   1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
   1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,3,0,0,0,0,0,0,0,0,
@@ -625,6 +715,7 @@ const u8 * const lvl_maps[10] = { lvl_map_0, lvl_map_1, lvl_map_2, lvl_map_3, lv
 const u8 * const lvl_objs[10] = { lvl_obj_0, lvl_obj_1, lvl_obj_2, lvl_obj_3, lvl_obj_4, lvl_obj_5, lvl_obj_6, lvl_obj_7, lvl_obj_8, lvl_obj_9 };
 const u8 * const lvl_spawns[10] = { lvl_spawn_0, lvl_spawn_1, lvl_spawn_2, lvl_spawn_3, lvl_spawn_4, lvl_spawn_5, lvl_spawn_6, lvl_spawn_7, lvl_spawn_8, lvl_spawn_9 };
 const u8 * const * const lvl_tex[10] = { texp_0, texp_1, texp_2, texp_3, texp_4, texp_5, texp_6, texp_7, texp_8, texp_9 };
+const u16 * const * const lvl_ptex[10] = { ptexp_0, ptexp_1, ptexp_2, ptexp_3, ptexp_4, ptexp_5, ptexp_6, ptexp_7, ptexp_8, ptexp_9 };
 const u16 lvl_pals[160] = {
   0,2730,36,548,0,546,34,580,1638,1604,1092,616,512,1570,1604,1058,
   0,2146,34,1128,2184,546,3236,0,68,1602,580,38,2,40,582,2,

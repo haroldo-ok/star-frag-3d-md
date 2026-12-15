@@ -287,7 +287,7 @@ def gen_items(out, gpal):
         out.add(n, levels_for(im, lo, to, units, gpal, dither=8))
 
 # ---------------------------------------------------------------- first-person weapons
-def gen_weapons(gpal, view_w=VIEW_W, maxtiles=WPN_TILES, name='wpn_frames', base0=0.8):
+def gen_weapons(gpal, view_w=VIEW_W, maxtiles=WPN_TILES, name='wpn_frames', base0=0.64):
     """each weapon: 3 frames of hardware-sprite pieces (x, y, w, h tiles, tile offset)"""
     global VIEW_W
     VIEW_W = view_w
@@ -324,11 +324,13 @@ def gen_weapons(gpal, view_w=VIEW_W, maxtiles=WPN_TILES, name='wpn_frames', base
 def build_wframe(im, lo, to, base, gpal):
     if True:
         if True:
-            # Doom screen (320 x 168 view) -> our 152 x 128 view, bottom-aligned
-            can = Image.new('RGBA', (320, 200), (0, 0, 0, 0))
-            can.paste(im, (-lo, -to), im)
-            can = can.crop((0, 0, 320, 168))
-            sw, sh = int(320 * base), int(168 * base)
+            # Doom screen (320 x 200, full-screen HUD) -> our view, bottom-aligned.  Doom draws a
+            # raised weapon WEAPONTOP (32 px) below its sprite offsets (full-screen
+            # 320 x 168 images without offsets get the same drop, as in GZDoom).
+            can = Image.new('RGBA', (320, 240), (0, 0, 0, 0))
+            can.paste(im, (-lo, -to + 32), im)
+            can = can.crop((0, 0, 320, 200))      # full-screen Doom layout (no status bar)
+            sw, sh = int(320 * base), int(200 * base)
             sc = can.resize((sw, sh), Image.LANCZOS)
             ox = VIEW_W // 2 - sw // 2
             oy = VIEW_H - sh
@@ -371,7 +373,7 @@ def gen_all():
     nitems = len(out.names)
     skin_src = gen_skins(out, wd)
     wsrc = gen_weapons(gpal)
-    wsrc += gen_weapons(gpal, 304, WPN1_TILES, 'wpn1_frames', 1.0)
+    wsrc += gen_weapons(gpal, 304, WPN1_TILES, 'wpn1_frames', 0.64)
     wsrc += 'const char * const weapon_names[%d] = { %s };\n' % (len(WEAPONS), ', '.join(c_str(w[0]) for w in WEAPONS))
     src = out.emit()
     src += skin_src

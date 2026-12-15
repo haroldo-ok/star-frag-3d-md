@@ -24,7 +24,7 @@ const ROMHeader rom_header = {
     0x000,                                              /* checksum (filled)     */
     "J6              ",                                 /* I/O support (16)      */
     0x00000000,                                         /* ROM start             */
-    0x0029FFFF,                                         /* ROM end: see below    */
+    0x0027FFFF,                                         /* ROM end: see below    */
     0xE0FF0000,                                         /* RAM start             */
     0xE0FFFFFF,                                         /* RAM end               */
     "RA",                                               /* battery SRAM          */
